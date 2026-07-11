@@ -20,3 +20,7 @@ out/
 *.d
 .vs/
 .vscode/
+
+# Wokwi
+wokwi.toml
+diagram.json

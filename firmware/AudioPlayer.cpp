@@ -33,6 +33,9 @@ namespace AudioPlayer {
     }
 
     void init() {
+        pinMode(PIN_BUZZER_BASS, OUTPUT);
+        pinMode(PIN_BUZZER_SOPRANO, OUTPUT);
+        
         #if ESP_ARDUINO_VERSION_MAJOR < 3
             // Inisialisasi manual ledc untuk Core 2.x
             ledcSetup(LEDC_CHANNEL_BASS, 2000, LEDC_RESOLUTION);
@@ -42,7 +45,7 @@ namespace AudioPlayer {
             ledcAttachPin(PIN_BUZZER_SOPRANO, LEDC_CHANNEL_SOPRANO);
         #endif
         // Untuk Core 3.x, tone() sudah menangani timer secara otomatis, 
-        // jadi tidak perlu inisialisasi pin secara eksplisit di sini.
+        // namun pinMode tetap aman untuk dideklarasikan.
         
         stop(); // Pastikan semuanya mati di awal
     }
