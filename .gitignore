@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+.env
+
+# Arduino/C++
+build/
+.build/
+out/
+*.local.txt
+*.elf
+*.bin
+*.hex
+*.o
+*.d
+.vs/
+.vscode/

@@ -1,0 +1,135 @@
+#include "AudioPlayer.h"
+#include "Config.h"
+#include "song_data.h"
+
+namespace AudioPlayer {
+    
+    bool laguDimulai = false;
+    unsigned long waktuMulai = 0;
+    
+    // Menyimpan indeks posisi pencarian array agar tidak perlu diloop dari awal setiap saat
+    int bassIndex = 0;
+    int sopranoIndex = 0;
+    
+    // Menyimpan state frekuensi hardware saat ini (untuk meminimalkan update hardware berlebih)
+    uint32_t currentBassFreq = 0;
+    uint32_t currentSopranoFreq = 0;
+
+    // Fungsi internal untuk mengatur frekuensi pin dengan dukungan lintas-versi Core
+    void setBuzzerFreq(int pin, int channel, uint32_t freq) {
+        if (freq == 0) {
+            #if ESP_ARDUINO_VERSION_MAJOR >= 3
+                noTone(pin);
+            #else
+                ledcWrite(channel, 0); // Duty cycle 0 untuk mematikan PWM
+            #endif
+        } else {
+            #if ESP_ARDUINO_VERSION_MAJOR >= 3
+                tone(pin, freq);
+            #else
+                ledcWriteTone(channel, freq);
+            #endif
+        }
+    }
+
+    void init() {
+        #if ESP_ARDUINO_VERSION_MAJOR < 3
+            // Inisialisasi manual ledc untuk Core 2.x
+            ledcSetup(LEDC_CHANNEL_BASS, 2000, LEDC_RESOLUTION);
+            ledcAttachPin(PIN_BUZZER_BASS, LEDC_CHANNEL_BASS);
+            
+            ledcSetup(LEDC_CHANNEL_SOPRANO, 2000, LEDC_RESOLUTION);
+            ledcAttachPin(PIN_BUZZER_SOPRANO, LEDC_CHANNEL_SOPRANO);
+        #endif
+        // Untuk Core 3.x, tone() sudah menangani timer secara otomatis, 
+        // jadi tidak perlu inisialisasi pin secara eksplisit di sini.
+        
+        stop(); // Pastikan semuanya mati di awal
+    }
+
+    void start(unsigned long globalStartTime) {
+        laguDimulai = true;
+        waktuMulai = globalStartTime;
+        
+        // Cepat mencari (seek) index yang sesuai dengan elapsed time (jika drop-in masuk di tengah lagu)
+        unsigned long elapsed = millis() - waktuMulai;
+        
+        bassIndex = 0;
+        while (bassIndex < BASS_TRACK_LEN - 1 && BASS_TRACK[bassIndex+1][0] <= elapsed) {
+            bassIndex++;
+        }
+        
+        sopranoIndex = 0;
+        while (sopranoIndex < SOPRANO_TRACK_LEN - 1 && SOPRANO_TRACK[sopranoIndex+1][0] <= elapsed) {
+            sopranoIndex++;
+        }
+    }
+
+    void stop() {
+        laguDimulai = false;
+        bassIndex = 0;
+        sopranoIndex = 0;
+        
+        setBuzzerFreq(PIN_BUZZER_BASS, LEDC_CHANNEL_BASS, 0);
+        setBuzzerFreq(PIN_BUZZER_SOPRANO, LEDC_CHANNEL_SOPRANO, 0);
+        
+        currentBassFreq = 0;
+        currentSopranoFreq = 0;
+    }
+
+    void update(bool bassActive, bool sopranoActive) {
+        if (!laguDimulai) return;
+
+        unsigned long elapsed = millis() - waktuMulai;
+
+        // Cek apakah lagu sudah selesai secara natural
+        if (elapsed > SONG_DURATION_MS) {
+            stop();
+            return;
+        }
+
+        // --- Update Cursor Bass Track ---
+        // Majukan indeks jika waktu saat ini melebihi atau sama dengan timestamp event berikutnya
+        if (bassIndex < BASS_TRACK_LEN - 1 && elapsed >= BASS_TRACK[bassIndex + 1][0]) {
+            bassIndex++;
+        }
+        uint32_t targetBassFreq = BASS_TRACK[bassIndex][1];
+        
+        // --- Update Cursor Soprano Track ---
+        if (sopranoIndex < SOPRANO_TRACK_LEN - 1 && elapsed >= SOPRANO_TRACK[sopranoIndex + 1][0]) {
+            sopranoIndex++;
+        }
+        uint32_t targetSopranoFreq = SOPRANO_TRACK[sopranoIndex][1];
+
+        // --- Terapkan frekuensi ke hardware sesuai state user (bassActive / sopranoActive) ---
+        if (bassActive) {
+            if (targetBassFreq != currentBassFreq) {
+                setBuzzerFreq(PIN_BUZZER_BASS, LEDC_CHANNEL_BASS, targetBassFreq);
+                currentBassFreq = targetBassFreq;
+            }
+        } else {
+            // Jika tombol Bass tidak aktif, paksa muting
+            if (currentBassFreq != 0) {
+                setBuzzerFreq(PIN_BUZZER_BASS, LEDC_CHANNEL_BASS, 0);
+                currentBassFreq = 0;
+            }
+        }
+
+        if (sopranoActive) {
+            if (targetSopranoFreq != currentSopranoFreq) {
+                setBuzzerFreq(PIN_BUZZER_SOPRANO, LEDC_CHANNEL_SOPRANO, targetSopranoFreq);
+                currentSopranoFreq = targetSopranoFreq;
+            }
+        } else {
+            // Jika tombol Soprano tidak aktif, paksa muting
+            if (currentSopranoFreq != 0) {
+                setBuzzerFreq(PIN_BUZZER_SOPRANO, LEDC_CHANNEL_SOPRANO, 0);
+                currentSopranoFreq = 0;
+            }
+        }
+    }
+
+    bool isPlaying() {
+        return laguDimulai;
+    }
+}
