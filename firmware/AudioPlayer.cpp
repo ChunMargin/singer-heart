@@ -19,33 +19,42 @@ namespace AudioPlayer {
     void setBuzzerFreq(int pin, int channel, uint32_t freq) {
         if (freq == 0) {
             #if ESP_ARDUINO_VERSION_MAJOR >= 3
-                noTone(pin);
+                // Di Core 3.x, ledcWrite memakai pin, bukan channel
+                ledcWrite(pin, 0); 
             #else
                 ledcWrite(channel, 0); // Duty cycle 0 untuk mematikan PWM
             #endif
         } else {
             #if ESP_ARDUINO_VERSION_MAJOR >= 3
-                tone(pin, freq);
+                ledcWriteTone(pin, freq); // Core 3.x menggunakan argumen pin
             #else
-                ledcWriteTone(channel, freq);
+                ledcWriteTone(channel, freq); // Core 2.x menggunakan argumen channel
             #endif
         }
+        // Mencegah hardware timer ESP32 hang/drop (race condition) jika 2 channel PWM 
+        // di-update pada microsecond yang persis bersamaan.
+        delayMicroseconds(150);
     }
 
     void init() {
         pinMode(PIN_BUZZER_BASS, OUTPUT);
         pinMode(PIN_BUZZER_SOPRANO, OUTPUT);
         
-        #if ESP_ARDUINO_VERSION_MAJOR < 3
+        #if ESP_ARDUINO_VERSION_MAJOR >= 3
+            // Inisialisasi LEDC untuk Core 3.x secara EKSPLISIT menggunakan channel dari Config.h
+            // Trik: Gunakan frekuensi awal yang BERBEDA (2000 vs 2001) agar driver Core 3.x 
+            // dipaksa mengalokasikan Timer Hardware yang BERBEDA untuk kedua instrumen ini!
+            ledcAttachChannel(PIN_BUZZER_BASS, 2000, 8, LEDC_CHANNEL_BASS);
+            ledcAttachChannel(PIN_BUZZER_SOPRANO, 2001, 8, LEDC_CHANNEL_SOPRANO);
+        #else
             // Inisialisasi manual ledc untuk Core 2.x
-            ledcSetup(LEDC_CHANNEL_BASS, 2000, LEDC_RESOLUTION);
+            ledcSetup(LEDC_CHANNEL_BASS, 2000, 8);
             ledcAttachPin(PIN_BUZZER_BASS, LEDC_CHANNEL_BASS);
             
-            ledcSetup(LEDC_CHANNEL_SOPRANO, 2000, LEDC_RESOLUTION);
+            // Trik yang sama untuk memastikan hardware timer terpisah
+            ledcSetup(LEDC_CHANNEL_SOPRANO, 2001, 8);
             ledcAttachPin(PIN_BUZZER_SOPRANO, LEDC_CHANNEL_SOPRANO);
         #endif
-        // Untuk Core 3.x, tone() sudah menangani timer secara otomatis, 
-        // namun pinMode tetap aman untuk dideklarasikan.
         
         stop(); // Pastikan semuanya mati di awal
     }
@@ -83,6 +92,12 @@ namespace AudioPlayer {
     void update(bool bassActive, bool sopranoActive) {
         if (!laguDimulai) return;
 
+        // Logika Reset: Jika kedua track dilepas/mati, matikan lagu dan reset ke 0 ms
+        if (!bassActive && !sopranoActive) {
+            stop();
+            return;
+        }
+
         unsigned long elapsed = millis() - waktuMulai;
 
         // Cek apakah lagu sudah selesai secara natural
@@ -92,14 +107,14 @@ namespace AudioPlayer {
         }
 
         // --- Update Cursor Bass Track ---
-        // Majukan indeks jika waktu saat ini melebihi atau sama dengan timestamp event berikutnya
-        if (bassIndex < BASS_TRACK_LEN - 1 && elapsed >= BASS_TRACK[bassIndex + 1][0]) {
+        // Majukan indeks dengan 'while' untuk mencegah rentetan update hardware bila elapsed melompat jauh
+        while (bassIndex < BASS_TRACK_LEN - 1 && elapsed >= BASS_TRACK[bassIndex + 1][0]) {
             bassIndex++;
         }
         uint32_t targetBassFreq = BASS_TRACK[bassIndex][1];
         
         // --- Update Cursor Soprano Track ---
-        if (sopranoIndex < SOPRANO_TRACK_LEN - 1 && elapsed >= SOPRANO_TRACK[sopranoIndex + 1][0]) {
+        while (sopranoIndex < SOPRANO_TRACK_LEN - 1 && elapsed >= SOPRANO_TRACK[sopranoIndex + 1][0]) {
             sopranoIndex++;
         }
         uint32_t targetSopranoFreq = SOPRANO_TRACK[sopranoIndex][1];

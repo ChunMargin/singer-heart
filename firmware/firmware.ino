@@ -1,46 +1,71 @@
 #include <Arduino.h>
 #include "Config.h"
 #include "AudioPlayer.h"
+#include "IoTManager.h"
 
-// Variabel dummy simulasi (sementara belum ada modul input & network)
-bool bassAktif = false;
-bool sopranoAktif = false;
+// Variabel status state
+bool localButtonActive = false;
+bool lastButtonReading = false;
+unsigned long lastDebounceTime = 0;
+const unsigned long debounceDelay = 50; // 50 milidetik debounce
 
 void setup() {
     Serial.begin(115200);
     Serial.println("Memulai IOT Dual-Buzzer...");
     
+    // Inisialisasi Tombol (INPUT_PULLUP berarti pin akan bernilai LOW saat ditekan)
+    pinMode(PIN_BUTTON, INPUT_PULLUP);
+    
+    // Inisialisasi Jaringan (WiFi & MQTT)
+    IoTManager::init();
+    
     // Inisialisasi Audio
     AudioPlayer::init();
     
-    // Simulasi: Mulai global timeline dari 0ms sekarang
-    // Nanti akan diganti saat tombol ditekan atau mendapat instruksi MQTT
-    AudioPlayer::start(millis());
+    Serial.println("Sistem siap. Menunggu input tombol...");
 }
 
 void loop() {
-    // --- SIMULASI SEMENTARA (Hanya untuk testing Task 2) ---
-    // Di real-case, ini diganti berdasarkan status tombol lokal & sinyal MQTT
-    unsigned long elapsed = millis();
+    // 1. Update status Jaringan (Terima pesan dari partner)
+    IoTManager::update();
     
-    // Contoh hardcoded event (Nyalakan / matikan track pada detik tertentu)
-    // - Detik 0 s/d 5   : Bass nyala (Soprano mati)
-    // - Detik 5 s/d 10  : Keduanya nyala (Polifonik Duet)
-    // - Detik 10 s/d 15 : Keduanya mati (Mute, timeline tetap berjalan di background)
-    // - Detik 15++      : Keduanya nyala lagi (Masuk drop-in di tengah lagu)
+    // 2. Baca tombol fisik dengan teknik Debounce
+    bool currentReading = (digitalRead(PIN_BUTTON) == LOW); // LOW jika ditekan karena PULLUP
+    if (currentReading != lastButtonReading) {
+        lastDebounceTime = millis();
+    }
     
-    if (elapsed < 5000) {
-        bassAktif = true;
-        sopranoAktif = false;
-    } else if (elapsed < 10000) {
-        bassAktif = true;
-        sopranoAktif = true;
-    } else if (elapsed < 15000) {
-        bassAktif = false;
-        sopranoAktif = false;
+    if ((millis() - lastDebounceTime) > debounceDelay) {
+        if (currentReading != localButtonActive) {
+            localButtonActive = currentReading;
+            
+            // Jika status tombol berubah (ditekan atau dilepas), kirim ke MQTT
+            IoTManager::sendLocalButtonState(localButtonActive);
+        }
+    }
+    lastButtonReading = currentReading;
+    
+    // 3. Ambil status partner dari Network Manager
+    bool partnerButtonActive = IoTManager::isPartnerButtonActive();
+    
+    // 4. Proses Logika Sinkronisasi Duet
+    // Kita cek berdasarkan Role alat ini
+    bool bassAktif = false;
+    bool sopranoAktif = false;
+    
+    if (DEVICE_ROLE == ROLE_BASS) {
+        bassAktif = localButtonActive;
+        sopranoAktif = partnerButtonActive;
     } else {
-        bassAktif = true;
-        sopranoAktif = true;
+        bassAktif = partnerButtonActive;
+        sopranoAktif = localButtonActive;
+    }
+    
+    // Jika salah satu menekan, pastikan mesin lagu "Berjalan" dari 0
+    if (bassAktif || sopranoAktif) {
+        if (!AudioPlayer::isPlaying()) {
+            AudioPlayer::start(millis());
+        }
     }
     
     // Core engine pemutar lagu non-blocking (Wajib dipanggil secepat mungkin!)
