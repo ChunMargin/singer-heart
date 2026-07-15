@@ -1,7 +1,8 @@
 # Singer Heart: Dual-Buzzer IoT Music & LED Sync
-<h1>
-  <img src="./dokumentasi/1784102582216.jpg" width="330" valign="middle" alt="Logo">
-</h1>
+
+<div align="center">
+  <img src="./dokumentasi/1784102582216.jpg" width="330" alt="Logo">
+</div>
 
 
 Proyek ini berisi firmware untuk perangkat IoT interaktif berbasis ESP32. Dirancang untuk dua perangkat (Bass dan Sopran), setiap perangkat dilengkapi dengan susunan LED setengah hati (total 26 LED jika digabungkan), sebuah tombol tekan (push button), dan dua buzzer pasif.
@@ -79,13 +80,15 @@ Tampilan depan dan belakang
 
 Gambran kasar wkwkwk (tidak sesuai ya..)
 ---
-![gambar kasar](.\dokumentasi\Unnamed-note9_1_20260715_134751.jpg)
+
+![gambar kasar](./dokumentasi/Unnamed-note9_1_20260715_134751.jpg)
+
 Schematic mana? kaga ada (malas)
 
 ---
 
 Video Demo
 ---
+
 <video src="./dokumentasi/VID_20260715_142417.mp4" controls width="100%">
 </video>
-
