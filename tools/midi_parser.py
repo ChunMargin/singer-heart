@@ -24,9 +24,6 @@ except ImportError:
     sys.exit(1)
 
 
-# ---------------------------------------------------------------------------
-# MIDI Note → Frequency Conversion
-# ---------------------------------------------------------------------------
 def midi_note_to_freq(note: int) -> int:
     """
     Convert a MIDI note number (0-127) to frequency in Hz.
@@ -37,9 +34,6 @@ def midi_note_to_freq(note: int) -> int:
     return round(freq)
 
 
-# ---------------------------------------------------------------------------
-# Core Extraction: MIDI File → List of (timestamp_ms, frequency)
-# ---------------------------------------------------------------------------
 def extract_events_from_file(midi_path: str):
     """
     Extract note events from a MIDI file and return a list of tuples:
@@ -216,14 +210,14 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Convert bass.mid and soprano.mid:
-  python midi_parser.py --bass bass.mid --soprano soprano.mid --output song_data.h
+  # Auto-convert bass.mid and sopran.mid to firmware/song_data.h:
+  python midi_parser.py
         """
     )
-    parser.add_argument("--bass", required=True, help="Path to the Bass MIDI file (.mid)")
-    parser.add_argument("--soprano", required=True, help="Path to the Soprano MIDI file (.mid)")
-    parser.add_argument("--output", "-o", default="song_data.h",
-                        help="Output header file name (default: song_data.h)")
+    parser.add_argument("--bass", default="bass.mid", help="Path to the Bass MIDI file (default: bass.mid)")
+    parser.add_argument("--soprano", default="sopran.mid", help="Path to the Soprano MIDI file (default: sopran.mid)")
+    parser.add_argument("--output", "-o", default=None,
+                        help="Output header file name (default: auto into firmware folder)")
 
     args = parser.parse_args()
 
@@ -233,14 +227,30 @@ Examples:
     
     if not bass_path.exists():
         print(f"ERROR: Bass MIDI file not found: {bass_path}")
+        print("Pastikan file 'bass.mid' ada di folder yang sama.")
         sys.exit(1)
         
     if not soprano_path.exists():
         print(f"ERROR: Soprano MIDI file not found: {soprano_path}")
+        print("Pastikan file 'sopran.mid' ada di folder yang sama.")
         sys.exit(1)
 
     print(f"  Processing Bass MIDI    : {bass_path.name}")
     print(f"  Processing Soprano MIDI : {soprano_path.name}")
+
+    # --- Check durations ---
+    try:
+        bass_midi = mido.MidiFile(str(bass_path))
+        soprano_midi = mido.MidiFile(str(soprano_path))
+        # Check if durations are very different (e.g. more than 1 second difference)
+        if abs(bass_midi.length - soprano_midi.length) > 1.0:
+            print(f"ERROR: incompatible")
+            print(f"  Bass duration    : {bass_midi.length:.2f} detik")
+            print(f"  Soprano duration : {soprano_midi.length:.2f} detik")
+            sys.exit(1)
+    except Exception as e:
+        print(f"ERROR: Gagal membaca durasi MIDI: {e}")
+        sys.exit(1)
 
     # --- Extract events ---
     bass_raw = extract_events_from_file(str(bass_path))
@@ -269,15 +279,24 @@ Examples:
     print(f"  Song duration: {max_time} ms ({max_time / 1000:.1f} s)")
 
     # --- Generate output ---
-    # We'll just use a generic song name or based on output file
-    song_name = Path(args.output).stem
+    # Use a generic song name or based on output file
+    if args.output:
+        song_name = Path(args.output).stem
+        output_file = Path(args.output)
+    else:
+        song_name = "song_data"
+        # Auto path: ../firmware/song_data.h
+        project_root = Path(__file__).resolve().parent.parent
+        firmware_dir = project_root / "firmware"
+        firmware_dir.mkdir(parents=True, exist_ok=True)
+        output_file = firmware_dir / "song_data.h"
+
     header_content = generate_cpp_header(bass_clean, soprano_clean, song_name)
 
-    output_file = Path(args.output)
     output_file.write_text(header_content, encoding="utf-8")
 
     print(f"\n  ✓ Output saved to: {output_file.resolve()}")
-    print(f"  Copy this .h file into your Arduino/ESP32 project's src/ folder.\n")
+    print(f"  File format lagu untuk firmware ESP32 sudah siap digunakan!\n")
 
 
 if __name__ == "__main__":

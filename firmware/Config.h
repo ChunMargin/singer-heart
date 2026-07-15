@@ -10,21 +10,19 @@
 // SETTING UTAMA: Pilih apakah ESP32 yang sedang di-flash ini adalah Bass atau Soprano
 #define DEVICE_ROLE ROLE_BASS  // <--- GANTI JADI ROLE_SOPRANO SAAT FLASH ESP32 KEDUA
 
-// ==========================================
 // PENGATURAN KONEKSI & JARINGAN
-// ==========================================
 // Kredensial WiFi Rumah Anda
-#define WIFI_SSID       "Ginting 2.4 GHz"
-#define WIFI_PASSWORD   "yapyupyap040305"
+#define WIFI_SSID       "  "
+#define WIFI_PASSWORD   "  "
 
 // Broker MQTT (Publik)
-#define MQTT_BROKER     "broker.hivemq.com"
-#define MQTT_PORT       1883
+#define MQTT_BROKER     "(//taruh broker disini)"
+#define MQTT_PORT      //taruh port disini
 
 // Topik MQTT (Harus unik agar tidak bertabrakan dengan orang lain)
 // Topik ini akan digunakan untuk saling memberi sinyal "ON" atau "OFF"
-#define MQTT_TOPIC_BASS    "singerheart/sync/ginting_bass"
-#define MQTT_TOPIC_SOPRANO "singerheart/sync/ginting_soprano"
+#define MQTT_TOPIC_BASS    "  "
+#define MQTT_TOPIC_SOPRANO "  "
 
 // ==========================================
 // PENGATURAN PIN HARDWARE

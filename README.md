@@ -1,42 +1,91 @@
-# SYSTEM CONTEXT: IOT DUAL-BUZZER MUSIC & LED SYNC PROJECT
+# Singer Heart: Dual-Buzzer IoT Music & LED Sync
+<h1>
+  <img src="./dokumentasi/1784102582216.jpg" width="330" valign="middle" alt="Logo">
+</h1>
 
-## 1. PROJECT OVERVIEW
-Proyek ini bertujuan membuat sepasang perangkat IoT interaktif menggunakan ESP32 untuk dua orang (User Bass dan User Soprano). Masing-masing perangkat memiliki susunan pola HATI UTUH yang terdiri dari 26 LED (dibagi menjadi 2 kelompok setengah hati masing-masing 13 LED), 1 tombol fisik, dan 2 buzzer pasif (untuk track Bass dan track Soprano).
 
-**Tujuan Interaksi & Sinkronisasi:**
-* **Kondisi Standby:** Kedua perangkat dalam posisi STOP (Garis waktu/Playhead diam di 0 ms, tidak ada musik berjalan di latar belakang).
-* **Pemicu Pertama (Lagu Mulai Dari 0 ms):** Saat salah satu user menekan (dan menahan) tombol untuk pertama kalinya, lagu akan mulai berputar dari detik 0 (0 ms) di perangkat tersebut, dan seketika mengirimkan sinyal sinkronisasi awal via MQTT agar perangkat pasangannya JUGA mulai menjalankan garis waktu (Playhead) dari 0 ms secara otomatis (dalam kondisi muted/bisu jika tombolnya belum ditekan).
-* **Jika User Bass aktif (Tombol ditahan):** Setengah hati bagian KIRI akan menyala di KEDUA perangkat secara sinkron. Di saat yang sama, buzzer track BASS akan un-mute dan bernanyi di KEDUA perangkat mengikuti detik lagu yang sedang berjalan.
-* **Jika User Soprano aktif (Tombol ditahan):** Setengah hati bagian KANAN akan menyala di KEDUA perangkat secara sinkron. Di saat yang sama, buzzer track SOPRANO akan un-mute dan bernyanyi di KEDUA perangkat mengikuti detik lagu yang sedang berjalan.
-* **Sinkronisasi Offline (Drop-in):** Jika User A sudah menekan tombol (lagu jalan sampai detik 2.5), lalu User B baru menekan tombolnya kemudian, maka perangkat User B tidak mengulang lagu dari awal, melainkan langsung "lompat masuk" (*drop-in*) bernyanyi bersama di detik 2.5 mengikuti garis waktu yang sudah berjalan sejak pemicu pertama.
-* **Jika Kedua Tombol Aktif Bersamaan:** Pola hati akan menyala PENUH (Kiri + Kanan) di kedua perangkat, dan kedua buzzer (Bass + Soprano) akan berduet menghasilkan harmoni musik polifonik yang sinkron.
-* **Kondisi Reset (Hold to Keep Alive):** Selama minimal ada satu tombol yang ditahan (aktif), durasi lagu akan tetap lanjut. Namun, jika KEDUA tombol dilepas (OFF) di tengah lagu, maka pertunjukan otomatis berhenti dan durasi lagu langsung ter-reset kembali ke 0 ms (Kondisi Standby).
+Proyek ini berisi firmware untuk perangkat IoT interaktif berbasis ESP32. Dirancang untuk dua perangkat (Bass dan Sopran), setiap perangkat dilengkapi dengan susunan LED setengah hati (total 26 LED jika digabungkan), sebuah tombol tekan (push button), dan dua buzzer pasif.
 
-## 2. HARDWARE SPECIFICATIONS
-* **Microcontroller:** ESP32 (3.3V Logic).
-* **Audio per Perangkat:** 2x Buzzer Pasif (Tipe Elektromagnetik). Dihubungkan ke pin PWM ESP32 menggunakan resistor seri 100 Ohm (1/2 Watt) sebagai pembatas arus.
-* **Lampu per Perangkat:** 26x LED (Membentuk pola hati utuh). 
-  * 13 LED bagian Kiri dikontrol oleh **Transistor A (Bass)**.
-  * 13 LED bagian Kanan dikontrol oleh **Transistor B (Soprano)**.
-  * Setiap kelompok LED menggunakan konfigurasi pembatas arus resistor 100 Ohm yang dibagi per beberapa LED.
-* **Input per Perangkat:** 1x Push button (dengan hardware/software debouncing).
+Melalui interaksi pengguna, kedua perangkat akan tersinkronisasi melalui jaringan internet untuk menyalakan formasi lampu pola hati (beroperasi secara ON/OFF penuh) dan memutar musik polifonik. Efek fading (PWM) pada lampu hanya diaktifkan saat perangkat berada dalam mode idle.
 
-## 3. CORE LOGIC: "GLOBAL PLAYHEAD" (OFFLINE TIMELINE SYNC)
-Sistem menggunakan metode **Global Playhead** yang dipicu oleh interaksi pertama untuk menghindari ketimpangan tempo musik akibat delay internet.
+## Fitur Utama
 
-**Aturan Kodingan:**
-1. **DILARANG KERAS MENGGUNAKAN `delay()`**. Seluruh perhitungan durasi menggunakan fungsi `millis()`.
-2. File lagu (MIDI) dikonversi menjadi Array 2D terstruktur di memori ESP32: `[absolute_timestamp_ms, frekuensi_nada]`.
-3. **Mute/Unmute, LED & Reset Logic:**
-   * Sebelum ada tombol ditekan, status variabel `laguDimulai = false` dan *playhead* diam di 0.
-   * Siapa pun yang menekan tombol duluan akan mengubah `laguDimulai = true`, mencatat `waktuMulai = millis()`, dan mem-publish perintah start ke MQTT.
-   * Perangkat penerima yang mendengar perintah start dari MQTT akan langsung mengubah `laguDimulai = true` dan mencatat `waktuMulai = millis()` di perangkat lokalnya sendiri agar kedua *playhead* berjalan beriringan dari 0 ms.
-   * Jika `bassAktif == true`: Pin Transistor Kiri di-set HIGH (LED kiri menyala) dan PWM Buzzer Bass mengeluarkan frekuensi sesuai timestamp detik berjalan.
-   * Jika `sopranoAktif == true`: Pin Transistor Kanan di-set HIGH (LED kanan menyala) dan PWM Buzzer Soprano mengeluarkan frekuensi sesuai timestamp detik berjalan.
-   * **Logika Reset:** Jika `(bassAktif == false && sopranoAktif == false)`, maka sistem otomatis menghentikan lagu, mengatur `laguDimulai = false`, dan mereset waktu.
-   * Setelah lagu selesai secara natural (mencapai timestamp terakhir di array), status juga di-reset kembali ke Kondisi Standby (`laguDimulai = false`).
+*   **Global Playhead (Offline Timeline Sync):** Sinkronisasi pemutaran musik menggunakan timestamp absolut yang dipicu oleh interaksi pertama. Metode ini dipilih untuk mengatasi desync tempo akibat latensi jaringan. Jika perangkat bergabung di tengah pemutaran, perangkat akan menyesuaikan dengan timestamp yang berjalan.
+*   **Non-blocking Execution (No Delay):** Logika inti berjalan tanpa menggunakan fungsi delay(). Penggunaan millis() untuk manajemen waktu menjaga responsivitas ESP32 terhadap input tombol dan pesan jaringan.
+*   **Polyphonic Audio:** Mendukung pemutaran dua track independen (Bass dan Sopran) secara bersamaan menggunakan hardware timer PWM pada ESP32.
+*   **Real-time MQTT Synchronization:** Komunikasi menggunakan MQTT Broker publik untuk menjaga sinkronisasi perangkat.
 
-## 4. NETWORK LOGIC (MQTT)
-* Menggunakan koneksi WiFi dan pustaka `PubSubClient`.
-* Berkomunikasi via MQTT Broker publik menggunakan sistem *Publish/Subscribe* pada topik yang sama.
-* Data yang dikirim berupa instruksi event sederhana: `"START_TIMELINE"`, `"BASS_ON"`, `"BASS_OFF"`, `"SOPRANO_ON"`, `"SOPRANO_OFF"`.
+## Spesifikasi Perangkat Keras
+
+Setiap perangkat membutuhkan komponen berikut:
+*   **1x ESP32-C3 Super Mini Pro** *recomended yang **pro** soalnya ada colokan antena* (Logika 3.3V)
+*   **2x Buzzer Pasif** (Tipe Elektromagnetik) untuk track Bass dan Sopran, dihubungkan menggunakan resistor seri 100 Ohm (1/2 Watt).
+*   **4x Transistor** untuk kontrol logika PWM buzzer dan led
+*   **1x PCB Bolong**
+*   **Kabel Enamel**  *disarankan agar saat merangkai rangkaian lebih mudah*
+*   **26x LED** yang disusun membentuk pola hati:
+    *   13 LED Kiri dikendalikan melalui Transistor A (Bass).
+    *   13 LED Kanan dikendalikan melalui Transistor B (Sopran).
+    *   Gunakan resistor pembatas arus (misal: 100 Ohm per kelompok LED).
+*   **1x Push Button** (dilengkapi dengan hardware/software debouncing).
+*     Recomended: Antena Wifi Dual Band Universal 2.4G 5G ESP32 ESP8266 Socket Ipex IPX
+
+
+
+## Panduan Penggunaan & Instalasi (Flashing)
+
+Ikuti langkah-langkah berikut sebelum melakukan flashing ke ESP32. Konfigurasi wajib dilakukan agar perangkat dapat terhubung ke jaringan.
+
+1.  **Konfigurasi Kredensial:**
+    Buka file `firmware/Config.h` dan isi kredensial WiFi serta informasi MQTT Broker.
+    ```cpp
+    #define WIFI_SSID "NAMA_WIFI"
+    #define WIFI_PASS "PASSWORD_WIFI"
+    #define MQTT_SERVER "broker.hivemq.com" // Atau gunakan broker pilihan 
+    ```
+2.  **Buka di IDE (Arduino IDE / PlatformIO):**
+    Buka file `firmware.ino`. Pastikan board definitions untuk ESP32 telah terinstal (mendukung Arduino Core v3.x).
+3.  **Kompilasi dan Upload:**
+    Hubungkan ESP32, pilih port COM dan model board, lalu tekan Upload.
+
+## Membuat Custom Musik (Konversi MIDI)
+
+Lagu atau track seperti yang di demo tidak disertakan langsung dalam repositori ini. Jadi kamu perlu buat dan mengonversi file MIDI menjadi format array C++ menggunakan *script* yang ada di folder `tools`.
+
+Langkah-langkah konversi:
+1. Siapkan dua file MIDI dengan durasi yang hampir sama (toleransi selisih maksimal 1 detik) dan beri nama `bass.mid` serta `sopran.mid`.
+2. Tempatkan kedua file tersebut di dalam folder `tools`.
+3. Jalankan `AutoConvert.bat` (untuk Windows) atau eksekusi *script* Python secara manual: `python midi_parser.py`. (*Script* akan memeriksa dan menginstal dependensi `mido` secara otomatis).
+4. Hasil konversi akan disimpan secara otomatis sebagai file header `song_data.h` di dalam folder `firmware`.
+5. Proses konversi meliputi penyesuaian *redundancy*, konversi nada MIDI menjadi frekuensi Hz, pembersihan note yang tumpang tindih (karena *buzzer* bersifat monofonik), dan kalkulasi estimasi penggunaan memori.
+6. Setelah file `song_data.h` berhasil dibuat, lakukan kompilasi dan *flashing* ke ESP32.
+
+## Riwayat Troubleshooting (Hardware Quirks)
+
+Terdapat batasan perangkat keras terkait **ESP32 Arduino Core v3.x LEDC (PWM) driver**:
+
+*   **Masalah:** Saat mencoba memutar dua frekuensi yang identik secara bersamaan pada dua pin terpisah (Bass di 2000 Hz dan Sopran di 2000 Hz), fitur alokasi otomatis dari ESP32 menggabungkan kedua channel ke dalam satu hardware timer yang sama. Akibatnya, perubahan frekuensi pada satu track akan mengubah track lainnya, sehingga pemisahan nada gagal. Selain itu, pembaruan fungsi timer secara beruntun (hardware race condition) menyebabkan modul PWM mengabaikan perintah kedua, sehingga salah satu buzzer mati.
+*   **Solusi:**
+    1.  **Frequency Offset:** Inisialisasi awal diberikan selisih 1 Hz (Bass di 2000 Hz, Sopran di 2001 Hz). Perbedaan ini memaksa ESP32 untuk mengalokasikan dua hardware timer yang terpisah.
+    2.  **Microsecond Delay:** Fungsi `delayMicroseconds(150)` ditambahkan setiap kali mengatur frekuensi nada. Jeda ini memberikan waktu bagi ESP32 untuk memproses konfigurasi PWM sebelum mengeksekusi track selanjutnya, sehingga masalah race condition dapat dihindari.
+
+## Dokumentasi Pengembangan
+Foto-foto dokumentasi
+
+Tampilan depan dan belakang
+---
+<img src="./dokumentasi/IMG_20260715_131343.jpg" width="48%" alt="Tampilan Depan" /> <img src="./dokumentasi/IMG_20260715_131328.jpg" width="48%" alt="Tampilan Belakang" />
+---
+
+Gambran kasar wkwkwk (tidak sesuai ya..)
+---
+![gambar kasar](.\dokumentasi\Unnamed-note9_1_20260715_134751.jpg)
+Schematic mana? kaga ada (malas)
+
+---
+
+Video Demo
+---
+<video src="./dokumentasi/VID_20260715_142417.mp4" controls width="100%">
+</video>
+

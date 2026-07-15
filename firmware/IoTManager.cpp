@@ -11,7 +11,6 @@ namespace IoTManager {
     bool partnerButtonActive = false;
     bool lastLocalButtonState = false;
     
-    // Variabel untuk menyimpan identitas alat ini dan target komunikasinya
     const char* myTopic;
     const char* partnerTopic;
     
@@ -105,7 +104,6 @@ namespace IoTManager {
     
     void update() {
         if (!mqttClient.connected()) {
-            // Cek koneksi setiap 5 detik agar tidak memblokir loop jika gagal
             static unsigned long lastReconnectAttempt = 0;
             if (millis() - lastReconnectAttempt > 5000) {
                 lastReconnectAttempt = millis();
@@ -117,7 +115,6 @@ namespace IoTManager {
                 }
             }
         } else {
-            // Wajib dipanggil terus agar background process MQTT (ping, keep-alive, callback) berjalan
             mqttClient.loop();
         }
     }
