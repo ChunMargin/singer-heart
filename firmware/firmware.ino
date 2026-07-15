@@ -2,11 +2,13 @@
 #include "Config.h"
 #include "AudioPlayer.h"
 #include "IoTManager.h"
+#include "LEDManager.h"
 
 // Variabel status state
 bool localButtonActive = false;
 bool lastButtonReading = false;
 unsigned long lastDebounceTime = 0;
+unsigned long lastAnyButtonTime = 0;
 const unsigned long debounceDelay = 50; // 50 milidetik debounce
 
 void setup() {
@@ -21,6 +23,9 @@ void setup() {
     
     // Inisialisasi Audio
     AudioPlayer::init();
+    
+    // Inisialisasi LED
+    LEDManager::init();
     
     Serial.println("Sistem siap. Menunggu input tombol...");
 }
@@ -63,6 +68,7 @@ void loop() {
     
     // Jika salah satu menekan, pastikan mesin lagu "Berjalan" dari 0
     if (bassAktif || sopranoAktif) {
+        lastAnyButtonTime = millis();
         if (!AudioPlayer::isPlaying()) {
             AudioPlayer::start(millis());
         }
@@ -70,4 +76,8 @@ void loop() {
     
     // Core engine pemutar lagu non-blocking (Wajib dipanggil secepat mungkin!)
     AudioPlayer::update(bassAktif, sopranoAktif);
+    
+    // Update status LED
+    bool isIdle = (millis() - lastAnyButtonTime) > 5000;
+    LEDManager::update(isIdle, AudioPlayer::isBassBuzzerActive(), AudioPlayer::isSopranoBuzzerActive());
 }

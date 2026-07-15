@@ -150,4 +150,12 @@ namespace AudioPlayer {
     bool isPlaying() {
         return laguDimulai;
     }
+    
+    bool isBassBuzzerActive() {
+        return currentBassFreq > 0;
+    }
+    
+    bool isSopranoBuzzerActive() {
+        return currentSopranoFreq > 0;
+    }
 }
