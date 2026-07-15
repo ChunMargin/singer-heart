@@ -90,5 +90,5 @@ Schematic mana? kaga ada (malas)
 Video Demo
 ---
 
-<video src="./dokumentasi/VID_20260715_142417.mp4" controls width="100%">
-</video>
+https://github.com/user-attachments/assets/8904f927-a852-433b-b1e0-ccc6b60d4df8
+
