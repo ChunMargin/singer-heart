@@ -18,4 +18,8 @@ namespace AudioPlayer {
     
     // Mengecek apakah timeline sedang berjalan
     bool isPlaying();
+    
+    // Mengecek apakah buzzer sedang berbunyi (frekuensi > 0)
+    bool isBassBuzzerActive();
+    bool isSopranoBuzzerActive();
 }

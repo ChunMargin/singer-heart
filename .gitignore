@@ -24,3 +24,7 @@ out/
 # Wokwi
 wokwi.toml
 diagram.json
+
+# System Context / Handover
+system_context.md
+
